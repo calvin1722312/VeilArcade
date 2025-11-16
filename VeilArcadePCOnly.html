@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeilArcade</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #0d0d0d; color: #fff; text-align: center; margin: 0; padding: 0; }
+    header { background: linear-gradient(#222, #111); padding: 20px; font-size: 32px; font-weight: bold; border-bottom: 3px solid #444; }
+    #menuContainer { padding: 20px; display: flex; justify-content: center; flex-wrap: wrap; gap: 20px; }
+    .gameCard { width: 260px; background: #1a1a1a; border: 2px solid #333; border-radius: 15px; padding: 20px; box-shadow: 0 0 10px #000; transition: 0.2s; cursor: pointer; }
+    .gameCard:hover { transform: scale(1.05); border-color: #777; }
+    .gameTitle { font-size: 22px; margin-bottom: 10px; }
+    .gameDesc { font-size: 14px; color: #bbb; }
+    canvas { background: #111; border: 4px solid white; border-radius: 10px; margin-top: 20px; display:block; margin-left:auto; margin-right:auto; }
+    #backBtn { display: none; margin-top: 20px; padding: 12px 24px; font-size: 18px; background: #333; border: 2px solid #777; border-radius: 10px; color: white; cursor: pointer; }
+    #backBtn:hover { background: #555; }
+    footer { margin-top: 30px; font-size: 14px; color: #777; padding: 10px; border-top: 2px solid #444; }
+  </style>
+</head>
+<body>
+  <header>🎮 VeilArcade</header>
+  <div id="menuContainer"></div>
+  <button id="backBtn">Back to Menu</button>
+  <canvas id="gameCanvas" width="500" height="400"></canvas>
+  <footer>© 2025 Veilmarch Studios. All rights reserved.</footer>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const menuContainer = document.getElementById('menuContainer');
+    const backBtn = document.getElementById('backBtn');
+
+    let currentGame = null;
+    let gameSession = 0;
+    let keys = {};
+
+    document.addEventListener('keydown', e => keys[e.key] = true);
+    document.addEventListener('keyup', e => keys[e.key] = false);
+
+    function clearScreen() { ctx.clearRect(0,0,500,400); }
+
+    const games = [
+      { id:"snake", title:"Snake", desc:"Use WASD or Arrow Keys to eat food and grow." },
+      { id:"flappy", title:"Flappy Bird", desc:"Space to flap. Avoid pipes!" },
+      { id:"pong", title:"Pong", desc:"Move paddle with Arrow Keys or A/D." },
+      { id:"dodge", title:"Dodge", desc:"Avoid falling blocks." },
+      { id:"runner", title:"Runner", desc:"Jump but not too high!" }
+    ];
+
+    function showMenu() {
+      gameSession++;
+      currentGame = null;
+      clearScreen();
+      backBtn.style.display = "none";
+      menuContainer.innerHTML = "";
+
+      games.forEach(g => {
+        const card = document.createElement('div');
+        card.className = 'gameCard';
+        card.innerHTML = `<div class=\"gameTitle\">${g.title}</div><div class=\"gameDesc\">${g.desc}</div>`;
+        card.onclick = () => {
+          if (currentGame && currentGame !== g.id) {
+            if (!confirm(`You are already playing ${currentGame}. Switch to ${g.title}?`)) return;
+          }
+          startGame(g.id);
+        };
+        menuContainer.appendChild(card);
+      });
+    }
+
+    backBtn.onclick = showMenu;
+
+    function startGame(id) {
+      gameSession++;
+      currentGame = id;
+      menuContainer.innerHTML = "";
+      backBtn.style.display = "block";
+      clearScreen();
+
+      switch(id){
+        case 'snake': startSnake(gameSession); break;
+        case 'flappy': startFlappy(gameSession); break;
+        case 'pong': startPong(gameSession); break;
+        case 'dodge': startDodge(gameSession); break;
+        case 'runner': startRunner(gameSession); break;
+      }
+    }
+
+    // SNAKE - unchanged
+    function startSnake(session){
+      let x=10,y=10,vx=0,vy=0,grid=20;
+      let snake=[{x:10,y:10}];
+      let food={x:15,y:15};
+      let tick=0;
+      function loop(){
+        if(session!==gameSession) return;
+        if(keys['ArrowUp']||keys['w']){vx=0;vy=-1;}
+        if(keys['ArrowDown']||keys['s']){vx=0;vy=1;}
+        if(keys['ArrowLeft']||keys['a']){vx=-1;vy=0;}
+        if(keys['ArrowRight']||keys['d']){vx=1;vy=0;}
+        tick++;
+        if(tick%8===0){
+          x+=vx;y+=vy;
+          if(x<0||y<0||x>=25||y>=20) return showMenu();
+          snake.push({x,y});
+          if(x===food.x && y===food.y){
+            snake.push({x,y});
+            food.x=Math.floor(Math.random()*25);
+            food.y=Math.floor(Math.random()*20);
+          } else if(snake.length>5) snake.shift();
+        }
+        clearScreen();
+        ctx.fillStyle='lime'; snake.forEach(s=>ctx.fillRect(s.x*grid,s.y*grid,grid,grid));
+        ctx.fillStyle='red'; ctx.fillRect(food.x*grid,food.y*grid,grid,grid);
+        requestAnimationFrame(loop);
+      }
+      loop();
+    }
+
+    // FLAPPY BIRD - fixed
+    function startFlappy(session){
+      let y=200, velocity=0, gravity=0.5;
+      let pipes=[];
+      const pipeWidth = 40;
+      const gap = 120;
+      let spawnTimer = 0;
+
+      function loop(){
+        if(session!==gameSession) return;
+
+        // Jump
+        if(keys[' ']) velocity=-8;
+
+        velocity += gravity;
+        y += velocity;
+
+        if(y<0 || y>380) return showMenu();
+
+        // Pipe spawning
+        spawnTimer += 1;
+        if(spawnTimer > 90){ // spawn roughly every 1.5s at 60fps
+          let topHeight = Math.random()*200 + 20;
+          pipes.push({x:500, top:topHeight, bottom: topHeight + gap});
+          spawnTimer = 0;
+        }
+
+        // Move pipes
+        pipes.forEach(p=> p.x -= 3);
+        pipes = pipes.filter(p=> p.x + pipeWidth > 0);
+
+        // Collision
+        for(let p of pipes){
+          if(50 + 20 > p.x && 50 < p.x + pipeWidth){
+            if(y < p.top || y + 20 > p.bottom) return showMenu();
+          }
+        }
+
+        // Draw
+        clearScreen();
+        ctx.fillStyle='yellow'; ctx.fillRect(50, y, 20, 20);
+        ctx.fillStyle='green';
+        pipes.forEach(p => {
+          ctx.fillRect(p.x, 0, pipeWidth, p.top);
+          ctx.fillRect(p.x, p.bottom, pipeWidth, 400);
+        });
+
+        requestAnimationFrame(loop);
+      }
+      loop();
+    }
+
+    // PONG - unchanged
+    function startPong(session){
+      let ball={x:250,y:200,vx:4,vy:4},paddle=200;
+      function loop(){
+        if(session!==gameSession)return;
+        if(keys['ArrowLeft']||keys['a']) paddle -= 6;
+        if(keys['ArrowRight']||keys['d']) paddle += 6;
+        paddle = Math.max(0, Math.min(400, paddle));
+        ball.x += ball.vx; ball.y += ball.vy;
+        if(ball.x<0||ball.x>500) ball.vx*=-1;
+        if(ball.y<0) ball.vy*=-1;
+        if(ball.y>370 && ball.x>paddle && ball.x<paddle+100) ball.vy*=-1;
+        if(ball.y>400) return showMenu();
+        clearScreen();
+        ctx.fillStyle='white'; ctx.fillRect(paddle,380,100,10);
+        ctx.beginPath(); ctx.arc(ball.x,ball.y,10,0,Math.PI*2); ctx.fill();
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // DODGE - unchanged
+    function startDodge(session){
+      let player={x:230},blocks=[];
+      const spawner=setInterval(()=>{ if(session!==gameSession)return clearInterval(spawner); blocks.push({x:Math.random()*460,y:-20}); },500);
+      function loop(){
+        if(session!==gameSession)return;
+        if(keys['ArrowLeft']||keys['a']) player.x -= 5;
+        if(keys['ArrowRight']||keys['d']) player.x += 5;
+        player.x = Math.max(0, Math.min(460, player.x));
+        blocks.forEach(b=>b.y+=4);
+        if(blocks.some(b=>b.y>360 && b.x>player.x && b.x<player.x+40)) return showMenu();
+        blocks = blocks.filter(b=>b.y<400);
+        clearScreen();
+        ctx.fillStyle='cyan'; ctx.fillRect(player.x,360,40,40);
+        ctx.fillStyle='red'; blocks.forEach(b=>ctx.fillRect(b.x,b.y,20,20));
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    // RUNNER - unchanged
+    function startRunner(session){
+      let y=300,vy=0,gravity=0.6,obstacles=[];
+      const maker=setInterval(()=>{ if(session!==gameSession)return clearInterval(maker); obstacles.push({x:500,h:40+Math.random()*40}); },1100);
+      function loop(){
+        if(session!==gameSession)return;
+        if(keys[' ']) vy=-12;
+        vy+=gravity;y+=vy;if(y>300)y=300;if(y<30) return showMenu();
+        obstacles.forEach(o=>o.x-=5);
+        if(obstacles.some(o=>50<o.x+30 && 80>o.x && y+40>360-o.h)) return showMenu();
+        obstacles = obstacles.filter(o=>o.x+30>0);
+        clearScreen();
+        ctx.fillStyle='white'; ctx.fillRect(50,y,30,40);
+        ctx.fillStyle='red'; obstacles.forEach(o=>ctx.fillRect(o.x,360-o.h,30,o.h));
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    showMenu();
+  </script>
+</body>
+</html>
